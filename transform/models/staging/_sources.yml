@@ -1,0 +1,13 @@
+version: 2
+
+sources:
+  # Fonte "externa" que representa os arquivos que a extração deixa em disco.
+  # Nenhum modelo faz SELECT nela: ela existe para declarar a dependência
+  # entre o script de download e a camada staging, via o comentário
+  # `-- depends_on:` nos modelos. É assim que o orquestrador sabe que a
+  # staging só pode rodar depois que os arquivos chegaram.
+  - name: receita
+    description: "Arquivos dos Dados Públicos do CNPJ baixados por scripts/baixar.sh."
+    tables:
+      - name: arquivos
+        description: "data/raw/<competência>/csv/*.CSV e os manifestos .sha256."

@@ -1,0 +1,16 @@
+# Instância local do Dagster. Tudo em disco, dentro do volume do projeto:
+# nenhum serviço externo, nenhuma credencial, nada pago.
+telemetry:
+  enabled: false
+
+run_coordinator:
+  module: dagster.core.run_coordinator
+  class: QueuedRunCoordinator
+  config:
+    # Uma competência de cada vez: o DuckDB é um arquivo só e duas execuções
+    # concorrentes brigariam pelo lock de escrita.
+    max_concurrent_runs: 1
+
+retention:
+  schedule:
+    purge_after_days: 90

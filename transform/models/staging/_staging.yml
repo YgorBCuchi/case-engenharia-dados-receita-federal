@@ -1,0 +1,28 @@
+version: 2
+
+models:
+  - name: stg_cnpj__empresas
+    description: >
+      Cópia fiel do arquivo de Empresas da Receita Federal, lida direto do CSV
+      com read_csv. Tudo VARCHAR, nenhuma linha descartada, proveniência
+      anexada em cada registro.
+    columns:
+      - name: _competencia
+        description: "Competência AAAA-MM, derivada do caminho do arquivo."
+        data_tests: [not_null]
+      - name: _arquivo_origem
+        data_tests: [not_null]
+      - name: _sha256_origem
+        description: "Hash do zip baixado, lido do manifesto gravado pela extração."
+        data_tests: [not_null]
+      - name: _hash_linha
+        description: "md5 da linha inteira; identifica um registro defeituoso na quarentena."
+        data_tests: [not_null]
+
+  - name: stg_cnpj__naturezas_juridicas
+    description: "Cópia fiel da tabela de domínio de natureza jurídica."
+    columns:
+      - name: codigo
+        data_tests: [not_null]
+      - name: _competencia
+        data_tests: [not_null]

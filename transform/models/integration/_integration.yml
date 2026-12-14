@@ -1,0 +1,65 @@
+version: 2
+
+models:
+  - name: int_cnpj__empresas
+    description: >
+      Todas as linhas da staging, tipadas e com as regras de qualidade
+      aplicadas. Nenhuma linha some aqui: `linha_valida` separa o que vai
+      para o showcase do que vai para a quarentena.
+    columns:
+      - name: competencia
+        data_tests: [not_null]
+      - name: capital_social
+        description: "Decimal(18,2). NULL quando vazio na origem ou ilegível."
+      - name: cnpj_basico_alfanumerico
+        data_tests: [not_null]
+      - name: linha_valida
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [true, false]
+                quote: false
+      - name: motivos_rejeicao
+        description: "Lista de motivos. Vazia quando a linha é válida."
+      - name: alertas
+        description: "Lacunas que não impedem a publicação da linha."
+
+unit_tests:
+  - name: normaliza_e_qualifica_empresas
+    description: >
+      Fixa o contrato da camada com casos reais da base pública: espaço
+      sobrando, decimal com vírgula, código sem zero à esquerda, string vazia
+      que vira NULL, CNPJ alfanumérico, e as quatro regras de quarentena.
+    model: int_cnpj__empresas
+    given:
+      - input: ref('stg_cnpj__empresas')
+        rows:
+          # 1. linha limpa
+          - {_competencia: "2026-10", cnpj_basico: "41273595", razao_social: "EMPRESA EXEMPLO LTDA", natureza_juridica: "2062", qualificacao_responsavel: "49", capital_social: "10000,00", porte_empresa: "01", ente_federativo_responsavel: "", _hash_linha: "h1"}
+          # 2. espaços, zero à esquerda faltando e string vazia
+          - {_competencia: "2026-10", cnpj_basico: "  41273596 ", razao_social: "   ", natureza_juridica: "213", qualificacao_responsavel: "5", capital_social: " 1500000,50 ", porte_empresa: "5", ente_federativo_responsavel: "UNIAO", _hash_linha: "h2"}
+          # 3. CNPJ alfanumérico (formato vigente desde 31/07/2026): publica
+          - {_competencia: "2026-10", cnpj_basico: "12abc345", razao_social: "NOVA EMPRESA SA", natureza_juridica: "2054", qualificacao_responsavel: "10", capital_social: "0,00", porte_empresa: "03", ente_federativo_responsavel: "", _hash_linha: "h3"}
+          # 4. sem CNPJ: rejeita
+          - {_competencia: "2026-10", cnpj_basico: "", razao_social: "SEM CNPJ", natureza_juridica: "2062", qualificacao_responsavel: "49", capital_social: "1000,00", porte_empresa: "01", ente_federativo_responsavel: "", _hash_linha: "h4"}
+          # 5. CNPJ curto: rejeita
+          - {_competencia: "2026-10", cnpj_basico: "123", razao_social: "CNPJ CURTO", natureza_juridica: "2062", qualificacao_responsavel: "49", capital_social: "1000,00", porte_empresa: "01", ente_federativo_responsavel: "", _hash_linha: "h5"}
+          # 6 e 7. mesma raiz duas vezes: a segunda é rejeitada
+          - {_competencia: "2026-10", cnpj_basico: "41273599", razao_social: "DUPLICADA A", natureza_juridica: "2062", qualificacao_responsavel: "49", capital_social: "1000,00", porte_empresa: "01", ente_federativo_responsavel: "", _hash_linha: "a"}
+          - {_competencia: "2026-10", cnpj_basico: "41273599", razao_social: "DUPLICADA B", natureza_juridica: "2062", qualificacao_responsavel: "49", capital_social: "1000,00", porte_empresa: "01", ente_federativo_responsavel: "", _hash_linha: "b"}
+          # 8. capital ilegível: rejeita, e o texto cru é preservado
+          - {_competencia: "2026-10", cnpj_basico: "41273600", razao_social: "CAPITAL RUIM", natureza_juridica: "2062", qualificacao_responsavel: "49", capital_social: "R$ 10.000", porte_empresa: "01", ente_federativo_responsavel: "", _hash_linha: "h6"}
+          # 9. lacunas viram alerta, não rejeição
+          - {_competencia: "2026-10", cnpj_basico: "41273601", razao_social: "", natureza_juridica: "", qualificacao_responsavel: "49", capital_social: "", porte_empresa: "", ente_federativo_responsavel: "", _hash_linha: "h7"}
+    expect:
+      rows:
+        - {_hash_linha: "h1", cnpj_basico: "41273595", razao_social: "EMPRESA EXEMPLO LTDA", natureza_juridica_codigo: "2062", capital_social: 10000.00, porte_codigo: "01", cnpj_basico_alfanumerico: false, linha_valida: true,  motivos_rejeicao: [], alertas: []}
+        - {_hash_linha: "h2", cnpj_basico: "41273596", razao_social: null,                   natureza_juridica_codigo: "0213", capital_social: 1500000.50, porte_codigo: "05", cnpj_basico_alfanumerico: false, linha_valida: true,  motivos_rejeicao: [], alertas: ["razao_social_ausente"]}
+        - {_hash_linha: "h3", cnpj_basico: "12ABC345", razao_social: "NOVA EMPRESA SA",      natureza_juridica_codigo: "2054", capital_social: 0.00, porte_codigo: "03", cnpj_basico_alfanumerico: true,  linha_valida: true,  motivos_rejeicao: [], alertas: []}
+        - {_hash_linha: "h4", cnpj_basico: null,       razao_social: "SEM CNPJ",             natureza_juridica_codigo: "2062", capital_social: 1000.00, porte_codigo: "01", cnpj_basico_alfanumerico: false, linha_valida: false, motivos_rejeicao: ["cnpj_basico_ausente"], alertas: []}
+        - {_hash_linha: "h5", cnpj_basico: "123",      razao_social: "CNPJ CURTO",           natureza_juridica_codigo: "2062", capital_social: 1000.00, porte_codigo: "01", cnpj_basico_alfanumerico: false, linha_valida: false, motivos_rejeicao: ["cnpj_basico_formato_invalido"], alertas: []}
+        - {_hash_linha: "a",  cnpj_basico: "41273599", razao_social: "DUPLICADA A",          natureza_juridica_codigo: "2062", capital_social: 1000.00, porte_codigo: "01", cnpj_basico_alfanumerico: false, linha_valida: true,  motivos_rejeicao: [], alertas: []}
+        - {_hash_linha: "b",  cnpj_basico: "41273599", razao_social: "DUPLICADA B",          natureza_juridica_codigo: "2062", capital_social: 1000.00, porte_codigo: "01", cnpj_basico_alfanumerico: false, linha_valida: false, motivos_rejeicao: ["cnpj_basico_duplicado"], alertas: []}
+        - {_hash_linha: "h6", cnpj_basico: "41273600", razao_social: "CAPITAL RUIM",         natureza_juridica_codigo: "2062", capital_social: null, porte_codigo: "01", cnpj_basico_alfanumerico: false, linha_valida: false, motivos_rejeicao: ["capital_social_ilegivel"], alertas: []}
+        - {_hash_linha: "h7", cnpj_basico: "41273601", razao_social: null,                   natureza_juridica_codigo: null,   capital_social: null, porte_codigo: null, cnpj_basico_alfanumerico: false, linha_valida: true,  motivos_rejeicao: [], alertas: ["razao_social_ausente", "natureza_juridica_ausente", "porte_ausente", "capital_social_ausente"]}

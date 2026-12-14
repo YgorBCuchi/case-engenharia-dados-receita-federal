@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+# A CI roda inteira no modo demo, contra a amostra sintética versionada:
+# não depende do site da Receita estar no ar nem baixa 200 MB a cada commit.
+env:
+  CNPJ_MODO_DEMO: "1"
+  CNPJ_MINIMO_LINHAS: "100"
+  DO_NOT_TRACK: "1"
+  DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
+
+jobs:
+  qualidade:
+    name: Lint e testes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Instalar dependências
+        run: pip install -r requirements.txt
+
+      - name: Lint do Python
+        run: ruff check orchestration tests scripts
+
+      - name: Lint do shell
+        run: bash -n scripts/baixar.sh scripts/rodar_pipeline.sh
+
+      - name: Validar as definições do Dagster
+        env:
+          DBT_PROFILES_DIR: transform
+          CNPJ_DUCKDB_PATH: data/warehouse/cnpj.duckdb
+        run: |
+          dbt parse --project-dir transform --profiles-dir transform
+          dagster definitions validate -m orchestration
+
+      - name: Testes (shell em pytest + dbt build + unit tests do dbt)
+        env:
+          DBT_PROFILES_DIR: transform
+        run: pytest -q
+
+  container:
+    name: Pipeline em container
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Construir a imagem
+        run: docker compose build
+
+      # Prova o requisito do case: qualquer pessoa com Docker roda o projeto
+      # com poucos comandos. Se isto passar, `make demo` funciona na máquina
+      # de quem for avaliar.
+      - name: Rodar o pipeline completo (amostra)
+        run: docker compose run --rm pipeline
+
+      - name: Conferir que o mart ficou consultável
+        run: |
+          docker compose run --rm pipeline \
+            python scripts/consultar.py analytics/perguntas_de_negocio.sql

@@ -1,0 +1,5 @@
+porte_codigo,porte_descricao,porte_ordem
+00,Não informado,99
+01,Microempresa,1
+03,Empresa de pequeno porte,2
+05,Demais,3

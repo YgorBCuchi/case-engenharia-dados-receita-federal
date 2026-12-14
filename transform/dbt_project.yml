@@ -1,0 +1,53 @@
+name: cnpj
+version: "0.1.0"
+config-version: 2
+
+profile: cnpj
+
+flags:
+  # Sem telemetria: o projeto roda em rede restrita sem precisar de exceção.
+  send_anonymous_usage_stats: false
+  partial_parse: true
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  # Competência processada. Sobrescrita pela orquestração a cada execução:
+  #   dbt build --vars '{competencia: 2026-11}'
+  competencia: "2026-10"
+  # Acima deste percentual de linhas rejeitadas, a execução falha em vez de
+  # publicar um showcase silenciosamente degradado.
+  limite_rejeicao_pct: 1.0
+  # Mínimo de linhas aceito na staging. Pega arquivo truncado.
+  # Amostra do modo demo: 100. Arquivo real da Receita: use milhões.
+  minimo_linhas: 1000
+
+models:
+  cnpj:
+    +persist_docs:
+      relation: true
+      columns: true
+    # Três camadas, na convenção que o time já usa:
+    #   staging      cópia fiel da origem, lida direto do arquivo
+    #   integration  tipagem, normalização e regras de qualidade
+    #   showcase     fato, dimensões e auditoria, prontos para consulta
+    staging:
+      +schema: staging
+    integration:
+      +schema: integration
+      +materialized: view
+    showcase:
+      +schema: showcase
+      +materialized: table
+
+seeds:
+  cnpj:
+    +schema: staging
+    porte_empresa:
+      +column_types:
+        porte_codigo: varchar

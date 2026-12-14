@@ -1,0 +1,18 @@
+version: 2
+
+seeds:
+  - name: porte_empresa
+    description: >
+      Domínio de porte da empresa. A Receita publica tabelas auxiliares para
+      CNAE, município, natureza jurídica e qualificação, mas NÃO para porte:
+      os códigos só existem no PDF de layout. Por isso ele entra como seed
+      versionado no repositório — fica explícito, revisável em pull request e
+      não depende de um arquivo que a origem não publica.
+    columns:
+      - name: porte_codigo
+        description: "Código de 2 dígitos como vem no arquivo de Empresas."
+        data_tests: [unique, not_null]
+      - name: porte_descricao
+        data_tests: [not_null]
+      - name: porte_ordem
+        description: "Ordem de leitura do menor para o maior porte; 99 para não informado."

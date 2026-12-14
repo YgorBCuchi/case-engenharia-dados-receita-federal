@@ -1,0 +1,29 @@
+# Dados e artefatos de execução — nada disso entra no repositório.
+# As pastas precisam existir no clone: o bind mount do compose esconde o
+# mkdir feito na imagem, e o DuckDB não cria o diretório do arquivo.
+data/raw/*
+!data/raw/.gitkeep
+data/warehouse/*
+!data/warehouse/.gitkeep
+.dagster/*
+!.dagster/dagster.yaml
+
+# dbt
+transform/target/
+transform/dbt_packages/
+transform/logs/
+logs/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Sistema
+.DS_Store
+.env
+transform/.user.yml

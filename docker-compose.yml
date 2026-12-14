@@ -1,0 +1,53 @@
+# Dois serviços, uma imagem.
+#   dagster  -> UI e daemon, para operar e reprocessar competências
+#   pipeline -> execução única, sem UI, para CI e para `make run`
+#
+# O volume ./data é o warehouse: o DuckDB é um arquivo, então o resultado
+# sobrevive a `docker compose down` e pode ser aberto da máquina do host.
+
+x-comum: &comum
+  build:
+    context: .
+    dockerfile: docker/Dockerfile
+  image: cnpj-elt:local
+  environment:
+    CNPJ_COMPETENCIA: "${CNPJ_COMPETENCIA:-2026-10}"
+    CNPJ_MODO_DEMO: "${CNPJ_MODO_DEMO:-0}"
+    CNPJ_MINIMO_LINHAS: "${CNPJ_MINIMO_LINHAS:-1000}"
+  volumes:
+    - ./data:/app/data
+    # Histórico do Dagster num volume nomeado, compartilhado entre os dois
+    # serviços. Sem isso, a execução feita pelo serviço `pipeline` (que roda
+    # com --rm) é descartada, e a UI abre como se nada tivesse rodado.
+    # Volume nomeado em vez de pasta do host porque o Dagster guarda o
+    # histórico em SQLite, e SQLite sobre bind mount do Windows é problemático.
+    - dagster_home:/app/.dagster
+    # Montados para iterar em modelos e código sem rebuildar a imagem.
+    - ./transform/models:/app/transform/models
+    - ./transform/macros:/app/transform/macros
+    - ./transform/tests:/app/transform/tests
+    - ./transform/seeds:/app/transform/seeds
+    - ./analytics:/app/analytics
+
+services:
+  dagster:
+    <<: *comum
+    container_name: cnpj-dagster
+    command: dagster dev -m orchestration -h 0.0.0.0 -p 3000
+    ports:
+      - "${PORTA_DAGSTER:-3000}:3000"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3000/server_info"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  pipeline:
+    <<: *comum
+    container_name: cnpj-pipeline
+    profiles: ["cli"]
+    command: ./scripts/rodar_pipeline.sh
+
+volumes:
+  dagster_home:

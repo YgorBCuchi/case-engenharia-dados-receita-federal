@@ -1,0 +1,16 @@
+# Versões fixadas para reprodutibilidade.
+#
+# Note o que NÃO está aqui: nenhuma biblioteca de ETL, nenhum cliente HTTP.
+# A extração é curl + unzip; a transformação é SQL. O Python que sobrou
+# serve só para orquestrar e para as ferramentas de desenvolvimento.
+
+dbt-core==1.12.8
+dbt-duckdb==1.11.1
+duckdb==2.0.1
+
+dagster==1.13.33
+dagster-dbt==0.29.33
+dagster-webserver==1.13.33
+
+pytest==9.2.0
+ruff==0.15.1

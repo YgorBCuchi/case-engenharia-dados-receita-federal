@@ -1,0 +1,12 @@
+# Sem credencial: DuckDB é um arquivo no volume do projeto.
+cnpj:
+  target: "{{ env_var('DBT_TARGET', 'dev') }}"
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('CNPJ_DUCKDB_PATH', '../data/warehouse/cnpj.duckdb') }}"
+      threads: 4
+    ci:
+      type: duckdb
+      path: "{{ env_var('CNPJ_DUCKDB_PATH', '../data/warehouse/cnpj.duckdb') }}"
+      threads: 2

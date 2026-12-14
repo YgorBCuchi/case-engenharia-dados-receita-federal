@@ -1,0 +1,14 @@
+# Os scripts e o Makefile rodam dentro de um container Linux. Se o Git
+# converter para CRLF ao clonar no Windows, o container falha com
+# "bad interpreter: No such file or directory". Forçamos LF nesses arquivos.
+* text=auto eol=lf
+
+*.sh      text eol=lf
+Makefile  text eol=lf
+*.sql     text eol=lf
+*.yml     text eol=lf
+*.yaml    text eol=lf
+*.py      text eol=lf
+
+*.zip     binary
+*.duckdb  binary

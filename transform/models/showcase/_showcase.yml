@@ -1,0 +1,94 @@
+version: 2
+
+models:
+  - name: fct_empresas
+    description: >
+      Tabela de consumo. Grão: uma empresa (CNPJ básico) por competência.
+      É daqui que saem as respostas das perguntas de negócio.
+    columns:
+      - name: competencia
+        description: "Competência da publicação da Receita, no formato AAAA-MM."
+        data_tests: [not_null]
+      - name: cnpj_basico
+        description: >
+          Raiz do CNPJ com 8 caracteres. Tratada como TEXTO: desde 31/07/2026
+          a Receita emite CNPJ alfanumérico, então converter para número
+          perderia registros válidos.
+        data_tests: [not_null]
+      - name: natureza_juridica_codigo
+        description: "FK para dim_natureza_juridica. Nunca nulo: resolve para '(nulo)'."
+        data_tests: [not_null]
+      - name: porte_codigo
+        description: "FK para dim_porte_empresa. Nunca nulo: resolve para '(nulo)'."
+        data_tests: [not_null]
+      - name: capital_social
+        description: >
+          Capital social em reais. NULL significa "não informado na origem",
+          e é diferente de zero — por isso existe capital_social_nao_informado.
+      - name: capital_social_nao_informado
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [true, false]
+                quote: false
+      - name: cnpj_basico_alfanumerico
+        description: "Verdadeiro quando a raiz do CNPJ contém letras (formato novo)."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [true, false]
+                quote: false
+      - name: alertas
+        description: "Lista de lacunas conhecidas da linha; vazia quando não há nenhuma."
+      - name: _sha256_origem
+        description: "Hash do zip da Receita que originou a linha. Rastreabilidade ponta a ponta."
+        data_tests: [not_null]
+
+  - name: dim_natureza_juridica
+    description: "Dimensão de natureza jurídica. Grão: (competência, código)."
+    columns:
+      - name: natureza_juridica_codigo
+        data_tests: [not_null]
+      - name: natureza_juridica_descricao
+        data_tests: [not_null]
+      - name: origem_codigo
+        description: "De onde veio o código: tabela da Receita, observado sem descrição, ou membro desconhecido."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [tabela_receita, observado_sem_descricao, membro_desconhecido]
+
+  - name: dim_porte_empresa
+    description: "Dimensão de porte. Grão: (competência, código)."
+    columns:
+      - name: porte_codigo
+        data_tests: [not_null]
+      - name: porte_descricao
+        data_tests: [not_null]
+      - name: origem_codigo
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [seed_layout_receita, observado_fora_do_layout, membro_desconhecido]
+
+  - name: aud_empresas_rejeitadas
+    description: "Quarentena de linhas não publicadas, com motivo e dado cru."
+    columns:
+      - name: competencia
+        data_tests: [not_null]
+      - name: motivos_texto
+        data_tests: [not_null]
+      - name: qtd_motivos
+        data_tests: [not_null]
+
+  - name: aud_resumo_carga
+    description: "Resumo por competência: volumes, rejeições, alertas e capital total."
+    columns:
+      - name: competencia
+        data_tests: [not_null, unique]
+      - name: linhas_origem
+        data_tests: [not_null]
+      - name: pct_rejeicao
+        description: "Percentual de linhas rejeitadas. Vigiado pelo teste de limite."
