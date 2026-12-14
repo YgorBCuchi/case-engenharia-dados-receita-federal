@@ -14,6 +14,7 @@ x-comum: &comum
     CNPJ_COMPETENCIA: "${CNPJ_COMPETENCIA:-2026-10}"
     CNPJ_MODO_DEMO: "${CNPJ_MODO_DEMO:-0}"
     CNPJ_MINIMO_LINHAS: "${CNPJ_MINIMO_LINHAS:-1000}"
+    CNPJ_URL_BASE: "${CNPJ_URL_BASE:-}"
   volumes:
     - ./data:/app/data
     # Histórico do Dagster num volume nomeado, compartilhado entre os dois

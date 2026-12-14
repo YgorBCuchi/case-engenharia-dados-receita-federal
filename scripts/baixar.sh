@@ -21,7 +21,10 @@ set -euo pipefail
 
 COMPETENCIA="${1:-${CNPJ_COMPETENCIA:-2026-10}}"
 DIR_RAW="${CNPJ_DIR_RAW:-data/raw}"
-URL_BASE="${CNPJ_URL_BASE:-https://arquivos.receitafederal.gov.br/dados/cnpj/dados_abertos_cnpj}"
+# Dez/2026: a Receita migrou para o SERPRO+ (Nextcloud) e o caminho antigo
+# /dados/cnpj/dados_abertos_cnpj passou a devolver 404. O sufixo
+# /<competência>/<arquivo> não mudou, só a base.
+URL_BASE="${CNPJ_URL_BASE:-https://arquivos.receitafederal.gov.br/public.php/dav/files/YggdBLfdninEJX9}"
 MODO_DEMO="${CNPJ_MODO_DEMO:-0}"
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 

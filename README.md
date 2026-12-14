@@ -21,7 +21,7 @@ make perguntas  # responde as duas perguntas de negócio
 make up         # interface do Dagster em http://localhost:3000
 ```
 
-Com os dados reais da Receita (baixa ~200 MB):
+Com os dados reais da Receita (baixa ~545 MB):
 
 ```bash
 make run                        # 2026-10
@@ -66,7 +66,8 @@ Extração em shell, transformação em dbt, engine DuckDB, orquestração Dagst
 particionada por competência.
 
 **Não há Python no caminho do dado.** A extração precisa existir fora do SQL
-porque o DuckDB não lê zip — são oito linhas de shell. Dali em diante a
+porque o DuckDB não lê zip — é um script de shell de cem linhas, metade
+delas comentário, retry e verificação de integridade. Dali em diante a
 staging é um `select ... from read_csv(...)`, e o próprio dbt traz o dado
 para dentro do banco.
 
@@ -75,7 +76,7 @@ para dentro do banco.
 | Camada | Papel |
 |---|---|
 | `staging` | Lê o CSV do disco. Tudo `VARCHAR`, nada descartado. Cada linha carrega competência, arquivo de origem, hash do zip e hash da própria linha. |
-| `integration` | Um modelo, duas etapas: a CTE `tipado` converte texto em dado; a CTE `avaliado` aplica as regras de qualidade, anexando a cada linha os motivos de rejeição e os alertas. Nenhuma linha some aqui. |
+| `integration` | Um modelo, três etapas: a CTE `tipado` converte texto em dado; `ordenado` numera as ocorrências de cada raiz de CNPJ na competência, que é como a duplicidade é detectada; `avaliado` aplica as regras de qualidade, anexando a cada linha os motivos de rejeição e os alertas. Nenhuma linha some aqui. |
 | `showcase` | `fct_empresas`, as dimensões, a quarentena e o resumo por competência. |
 
 É medallion com os nomes da convenção dbt que uso no dia a dia: `staging` é
@@ -233,10 +234,19 @@ pull request, em vez de um `CASE WHEN` escondido num modelo.
   Comparações entre portes precisam ser lidas com isso em mente.
 - **Dimensões snapshot, sem SCD2**: guardam a descrição vigente na
   competência, mas não registram quando uma descrição mudou.
+- **O endereço da fonte mudou durante o desenvolvimento.** Em dezembro de 2026
+  a Receita migrou os arquivos para o SERPRO+, um Nextcloud, e o caminho
+  anterior passou a devolver 404. A base da URL é configurável por
+  `CNPJ_URL_BASE` justamente por isso, mas o token do compartilhamento é um
+  acoplamento que não controlo.
 - **Extração em shell é menos defensiva** que um cliente HTTP: cobre retry,
   404 e integridade, mas não download retomável.
 - **Sem alerta ativo.** A taxa de rejeição derruba a execução, mas ninguém é
   notificado fora da interface do Dagster.
+- **Códigos de porte não verificados na fonte.** A Receita não publica tabela
+  de domínio para porte; transcrevi do layout documentado e não consegui
+  conferir contra o PDF da competência. Código fora do seed não é descartado:
+  entra na dimensão como não mapeado.
 - **A amostra do modo demo é sintética**: prova o comportamento do pipeline,
   não a distribuição real dos dados.
 
@@ -265,5 +275,5 @@ no código.
 ## Fontes
 
 - [Dados Públicos CNPJ — Receita Federal](https://www.gov.br/receitafederal/pt-br/assuntos/orientacao-tributaria/cadastros/consultas/dados-publicos-cnpj)
-- [Arquivos por competência](https://arquivos.receitafederal.gov.br/dados/cnpj/dados_abertos_cnpj/)
+- [Arquivos por competência — SERPRO+](https://arquivos.receitafederal.gov.br/index.php/s/YggdBLfdninEJX9)
 - [CNPJ alfanumérico — Serpro](https://www.serpro.gov.br/menu/noticias/noticias-2026/cnpj-alfanumerico-o-que-muda)
